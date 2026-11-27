@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quản lý vốn dự án</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+body{margin:0;font:14px Arial,sans-serif;color:#222;background:#f5f6fa}
+header{background:#1A237E;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-size:17px}
+button,.btn{border:0;border-radius:4px;padding:6px 12px;cursor:pointer;background:#e0e0e0;font:inherit}
+.btn input{display:none}
+#bn{padding:8px 16px;font-weight:bold;cursor:pointer;color:#fff}
+#bn.r{background:#C62828}#bn.o{background:#EF6C00}#bn.ok{background:#E8F5E9;color:#2E7D32}
+nav{display:flex;flex-wrap:wrap;gap:2px;padding:8px 12px 0;background:#e8eaf6}
+nav button{border-radius:6px 6px 0 0;background:#c5cae9}nav .on{background:#fff;font-weight:bold}
+main{padding:12px;background:#fff;margin:0 12px;min-height:60vh}
+.tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.g{background:#4CAF50;color:#fff}.y{background:#FF9800;color:#fff}
+input,select{padding:6px;border:1px solid #bbb;border-radius:4px;font:inherit}
+.sc{overflow:auto;max-height:68vh}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}
+th{background:#e1e1e1;position:sticky;top:0}
+td.n{text-align:right;white-space:nowrap}td.a{white-space:nowrap}
+tr.r td{background:#FFCDD2;color:#B71C1C}tr.o td{background:#FFE0B2;color:#E65100}
+tr.t td{background:#FFF2CC;color:#C00000;font-weight:bold;text-align:right}
+.m{color:#666;font-size:12px}
+dialog{border:0;border-radius:8px;padding:18px;width:min(720px,94vw);box-shadow:0 4px 24px #0006}
+dialog label{display:block;margin:8px 0;font-weight:bold}dialog label input,dialog label select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font-weight:normal}
+#hint{color:#C00000;font-style:italic;min-height:18px}
+.bt{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.pri{background:#4CAF50;color:#fff}
+footer{padding:10px 16px;text-align:right;color:#555;font-style:italic;font-size:12px}
+</style></head><body>
+<header><b>HỆ THỐNG QUẢN LÝ VỐN DỰ ÁN</b><span id="hd"></span></header>
+<div id="bn" onclick="tab='qh';q='';show()"></div><nav id="nav"></nav><main id="main"></main>
+<dialog id="dlg"></dialog>
+<dialog id="lgd"><form id="lf"><h3>Đăng nhập hệ thống</h3><label>Tên đăng nhập<input name="u" autocomplete="username"></label><label>Mật khẩu<input name="p" type="password" autocomplete="current-password"></label><div class="bt"><button class="pri">Đăng nhập</button></div></form></dialog>
+<footer>Dữ liệu dùng chung, lưu trên Google Sheet | Tác giả: Nguyễn Quỳnh Lưu - KBNN KV VIII - PGD 25</footer>
+<script>
+const API='https://script.google.com/macros/s/AKfycbzhYu32JTp0MIq56StxesZnrV8T2iFbcBCRp9lrdQ45eQyfKJIxFCP0-BeJ1rNg7V5EnQ/exec',$=s=>document.querySelector(s),DL=$('#dlg');
+let db={du_an:[],chi_phi:[],hop_dong:[],phat_sinh:[]},S=JSON.parse(sessionStorage.getItem('qlv_s')||'null'),tab='du_an',q='',sh=7,fq=[];
+const can=()=>S&&S.role!='Lãnh đạo',out=()=>{sessionStorage.removeItem('qlv_s');location.reload()},NUM=['id','da','tien','tmdt','dtkd','dtn','tg','lan_tu','lan_th','ngay_th'];
+async function api(b){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({...b,t:S&&S.t})})).json();
+ if(r.err){if(r.err=='AUTH'){alert('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');out()}else alert(r.err);return null}return r}
+ catch(e){alert('Không kết nối được Google Sheet: '+e.message);return null}}
+function setDb(d,quiet){['du_an','chi_phi','hop_dong','phat_sinh'].forEach(k=>d[k].forEach(r=>NUM.forEach(f=>{if(f in r)r[f]=+r[f]||0})));db=d;if(quiet){tbl();banner()}else{show();banner()}}
+async function pw(){const o=prompt('Mật khẩu hiện tại:');if(!o)return;const p=prompt('Mật khẩu mới (tối thiểu 6 ký tự):');if(!p)return;const r=await api({a:'pw',old:o,pass:p});if(r)alert('Đã đổi mật khẩu')}
+function start(){$('#hd').innerHTML=`👤 ${esc(S.name)} (${S.role}) <button onclick="pw()">🔑 Đổi mật khẩu</button> <button onclick="bk()">💾 Sao lưu</button> ${S.role=='Admin'?'<label class="btn">📂 Phục hồi<input type="file" accept=".json" onchange="im(this.files[0])"></label>':''} <button onclick="out()">Đăng xuất</button>`;
+ show();banner();pop();setInterval(async()=>{if(!DL.open){const r=await api({a:'load'});if(r)setDb(r.db,1)}},6e4)}
+const pn=s=>{s=String(s).replace(/[\s,]/g,'');if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');return +s||0};
+const fmt=n=>Math.round(+n||0).toLocaleString('vi-VN'),fd=s=>s?s.split('-').reverse().join('/'):'';
+const da=id=>db.du_an.find(x=>x.id==id)||{},sum=(a,f='tien')=>a.reduce((s,x)=>s+(+x[f]||0),0);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),day=s=>Date.parse(s+'T00:00:00Z')/864e5;
+const LCP=['Xây lắp','Thiết bị','QLDA','Tư vấn','Khác','Dự phòng'],F_=(k,l,t,o)=>({k,l,t,o});
+const M=r=>da(r.da).ma,TN=r=>da(r.da).ten;
+const T={
+du_an:{n:'Dự án',f:[F_('ma','Mã dự án','t'),F_('ten','Tên công trình','t'),F_('cdt','Chủ đầu tư','t'),F_('nam','Năm ngân sách','t'),F_('lns','Loại ngân sách','s',['Ngân sách Trung ương','Ngân sách địa phương']),F_('tmdt','Tổng mức đầu tư','n'),F_('dtkd','Dự toán kéo dài','n'),F_('dtn','Dự toán năm','n'),F_('nv','Nguồn vốn','t'),F_('ctmtqg','Mã CTMTQG','t'),F_('nkc','Năm khởi công','t'),F_('nht','Năm hoàn thành','t')],
+ c:[['Mã dự án',r=>r.ma],['Tên công trình',r=>r.ten],['Chủ đầu tư',r=>r.cdt],['Năm NS',r=>r.nam],['TMĐT',r=>r.tmdt,1],['Tổng dự toán',r=>(+r.dtkd||0)+(+r.dtn||0),1]],r:()=>db.du_an},
+chi_phi:{n:'Chi phí (cơ cấu TMĐT)',f:[F_('da','Công trình','p'),F_('loai','Loại chi phí','s',LCP),F_('tien','Số tiền','n')],
+ c:[['Mã dự án',M],['Tên công trình',TN],['Loại chi phí',r=>r.loai],['Số tiền',r=>r.tien,1]],r:()=>db.chi_phi},
+hop_dong:{n:'Hợp đồng',f:[F_('da','Công trình','p'),F_('cp','Loại chi phí (theo cơ cấu)','c'),F_('so','Số hợp đồng','t'),F_('ngay','Ngày hợp đồng','d'),F_('tien','Số tiền hợp đồng','n'),F_('tg','Thời gian thực hiện','i'),F_('dv','Đơn vị thời gian','s',['ngày','tháng']),F_('lan_tu','Số lần thanh toán tạm ứng','i'),F_('lan_th','Số lần thu hồi ứng','i'),F_('ngay_th','Thu hồi sau tạm ứng (số ngày)','i')],
+ c:[['Mã dự án',M],['Tên công trình',TN],['Loại CP',r=>r.cp],['Số HĐ',r=>r.so],['Ngày HĐ',r=>fd(r.ngay)],['Số tiền',r=>r.tien,1],['Thời gian TH',r=>r.tg+' '+r.dv],['Số lần TƯ',r=>r.lan_tu],['Số lần TH',r=>r.lan_th],['Ngày TH sau TƯ',r=>r.ngay_th]],r:()=>db.hop_dong},
+phat_sinh:{n:'Phát sinh (thanh toán)',f:[F_('da','Công trình','p'),F_('cp','Loại chi phí liên kết','c'),F_('loai','Loại phát sinh','s',['Thanh toán','Tạm ứng','Thu hồi']),F_('ngay','Ngày','d'),F_('tien','Số tiền','n'),F_('nd','Nội dung','t')],
+ c:[['Ngày',r=>fd(r.ngay)],['Mã dự án',M],['Tên công trình',TN],['Loại CP',r=>r.cp],['Loại PS',r=>r.loai],['Số tiền',r=>r.tien,1],['Nội dung',r=>r.nd]],r:()=>[...db.phat_sinh].sort((a,b)=>a.ngay<b.ngay?1:-1)},
+tong:{n:'Tổng hợp',c:[['Mã dự án',r=>r.d.ma],['Tên công trình',r=>r.d.ten],['Năm NS',r=>r.d.nam],['TMĐT',r=>r.d.tmdt,1],['Dự toán giao',r=>r.dt,1],['Thanh toán',r=>r.tt,1],['Tạm ứng',r=>r.tu,1],['Thu hồi',r=>r.th,1],['Tạm ứng chưa TH',r=>r.uc,1],['Số còn lại',r=>r.cl,1]],
+ r:()=>db.du_an.map(d=>{const p=db.phat_sinh.filter(x=>x.da==d.id),s=l=>sum(p.filter(x=>x.loai==l)),dt=(+d.dtkd||0)+(+d.dtn||0),tt=s('Thanh toán')+s('Thu hồi'),tu=s('Tạm ứng'),th=s('Thu hồi');return{d,dt,tt,tu,th,uc:tu-th,cl:dt-tt-(tu-th)}})},
+qh:{n:'Quá hạn tạm ứng',c:[['Mã dự án',r=>r.d.ma],['Tên công trình',r=>r.d.ten],['Số HĐ',r=>r.h?.so||''],['Ngày tạm ứng',r=>fd(r.x.ngay)],['Số tiền TƯ',r=>r.x.tien,1],['Đã thu hồi',r=>r.tru,1],['Còn phải thu hồi',r=>r.con,1],['Hạn thu hồi',r=>fd(r.han)],['Còn/Quá (ngày)',r=>r.cn],['Trạng thái',r=>r.tt]],r:()=>tinh(),rc:r=>['r','o','',''][r.nh]}};
+
+T.nd={n:'Người dùng',f:[F_('user','Tên đăng nhập','t'),F_('name','Họ tên','t'),F_('role','Vai trò','s',['Giao dịch viên','Lãnh đạo','Admin']),F_('pass','Mật khẩu (bỏ trống = giữ nguyên)','w')],c:[['Tên đăng nhập',r=>r.user],['Họ tên',r=>r.name],['Vai trò',r=>r.role]],r:()=>db.users||[]};
+['du_an','chi_phi','hop_dong','phat_sinh'].forEach(k=>T[k].c.push(['Người nhập',r=>r.by||'']));
+const V={
+du_an:r=>!r.ma||!r.ten?'Nhập mã dự án và tên công trình':'',
+nd:(r,o)=>!r.user?'Nhập tên đăng nhập':!o&&db.users.some(x=>x.user==r.user)?'Tên đăng nhập đã tồn tại':(o?r.pass&&r.pass.length<6:r.pass.length<6)?'Mật khẩu tối thiểu 6 ký tự':'',
+chi_phi:(r,o)=>{if(!r.da||!r.loai)return'Chọn công trình và loại chi phí';
+ const k=db.chi_phi.filter(x=>x.da==r.da&&x.id!=r.id);
+ if(k.some(x=>x.loai==r.loai))return'Loại chi phí này đã có trong công trình';
+ if(sum(k)+r.tien>(+da(r.da).tmdt||0))return'KHÔNG CHO PHÉP LƯU: tổng chi phí vượt TMĐT của công trình';
+ if(o&&(o.da!=r.da||o.loai!=r.loai)&&db.hop_dong.some(x=>x.da==o.da&&x.cp==o.loai))return'Chi phí đang có hợp đồng, không được đổi công trình/loại chi phí';
+ const hd=sum(db.hop_dong.filter(x=>x.da==r.da&&x.cp==r.loai));return r.tien<hd?`Hợp đồng đã ký thuộc chi phí này (${fmt(hd)}) lớn hơn số tiền mới`:''},
+hop_dong:r=>{if(!r.da||!r.cp||!r.so||!r.ngay)return'Nhập đủ công trình, loại chi phí, số và ngày hợp đồng';
+ if(!(r.tien>0))return'Số tiền hợp đồng phải lớn hơn 0';
+ const o=db.hop_dong.filter(x=>x.da==r.da&&x.id!=r.id);
+ if(o.some(x=>x.so.trim().toLowerCase()==r.so.toLowerCase()))return'Trùng số hợp đồng trong công trình này';
+ const cp=sum(db.chi_phi.filter(x=>x.da==r.da&&x.loai==r.cp)),kd=sum(o.filter(x=>x.cp==r.cp));
+ return kd+r.tien>cp?`KHÔNG CHO PHÉP LƯU: tổng hợp đồng (${fmt(kd+r.tien)}) vượt chi phí cơ cấu '${r.cp}' (${fmt(cp)})`:''},
+phat_sinh:r=>{if(!r.da||!r.cp||!r.loai||!r.ngay)return'Nhập đủ công trình, loại chi phí, loại phát sinh và ngày';
+ const lim=sum(db.chi_phi.filter(x=>x.da==r.da&&x.loai==r.cp)),o=db.phat_sinh.filter(x=>x.da==r.da&&x.cp==r.cp&&x.id!=r.id).concat(r),s=l=>sum(o.filter(x=>x.loai==l));
+ return s('Thanh toán')+s('Tạm ứng')-s('Thu hồi')>lim?'KHÔNG CHO PHÉP LƯU: phát sinh vượt định mức chi phí cơ cấu':''}};
+
+// Hạn thu hồi = ngày tạm ứng + số ngày thu hồi trong hợp đồng; thu hồi trừ dần vào khoản tạm ứng cũ nhất
+function tinh(){const out=[],t=day(today()),g={};
+ db.phat_sinh.forEach(x=>(g[x.da+'|'+x.cp]??=[]).push(x));
+ for(const k in g){const a=g[k],d=da(a[0].da);if(!d.id)continue;let th=sum(a.filter(x=>x.loai=='Thu hồi'));
+  const hds=db.hop_dong.filter(h=>h.da==a[0].da&&h.cp==a[0].cp).sort((x,y)=>x.ngay<y.ngay?-1:1);
+  a.filter(x=>x.loai=='Tạm ứng').sort((x,y)=>x.ngay<y.ngay?-1:x.ngay>y.ngay?1:x.id-y.id).forEach(x=>{
+   const tru=Math.min(th,x.tien);th-=tru;const con=x.tien-tru;if(con<=.5)return;
+   const h=hds.filter(h=>h.ngay<=x.ngay).pop()||hds[0];let tt,nh=3,han='',cn='';
+   if(!h)tt='Chưa có hợp đồng';else if(!(+h.ngay_th>0))tt='Chưa khai số ngày thu hồi';
+   else{const hd=day(x.ngay)+ +h.ngay_th;cn=hd-t;han=new Date(hd*864e5).toISOString().slice(0,10);
+    if(cn<0){tt='Quá hạn '+-cn+' ngày';nh=0}else if(cn<=sh){tt=cn?`Sắp đến hạn (còn ${cn} ngày)`:'Đến hạn hôm nay';nh=1}else{tt='Còn hạn';nh=2}}
+   out.push({d,x,h,tru,con,han,cn,tt,nh})})}
+ return out.sort((a,b)=>a.nh-b.nh||(a.cn||0)-(b.cn||0))}
+
+function banner(){const a=tinh(),qa=a.filter(r=>!r.nh),s=a.filter(r=>r.nh==1),b=$('#bn');
+ b.className=qa.length?'r':s.length?'o':'ok';
+ b.textContent=qa.length||s.length?`⚠ CẢNH BÁO TẠM ỨNG: ${qa.length} khoản QUÁ HẠN thu hồi (${fmt(sum(qa,'con'))} đ) | ${s.length} khoản sắp đến hạn — bấm để xem chi tiết`:'✔ Không có khoản tạm ứng nào quá hạn hoặc sắp đến hạn thu hồi'}
+function pop(){const a=tinh().filter(r=>r.nh<2);if(!a.length)return;
+ DL.innerHTML=`<h3 style="color:#C62828">⚠ ${a.filter(r=>!r.nh).length} khoản tạm ứng QUÁ HẠN, ${a.filter(r=>r.nh==1).length} khoản sắp đến hạn</h3><div class="sc" style="max-height:50vh"><table><tr><th>Mã DA</th><th>Công trình</th><th>Ngày TƯ</th><th>Còn phải thu hồi</th><th>Trạng thái</th></tr>${a.map(r=>`<tr class="${r.nh?'o':'r'}"><td>${esc(r.d.ma)}</td><td>${esc(r.d.ten)}</td><td>${fd(r.x.ngay)}</td><td class="n">${fmt(r.con)}</td><td>${r.tt}</td></tr>`).join('')}</table></div><div class="bt"><button onclick="tab='qh';q='';show();DL.close()">Xem chi tiết</button><button onclick="DL.close()">Đóng</button></div>`;DL.showModal()}
+
+function show(){const t=T[tab];
+ $('#nav').innerHTML=Object.keys(T).filter(k=>k!='nd'||S.role=='Admin').map((k,i)=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';q='';fq=[];show()">${i+1}. ${T[k].n}</button>`).join('');
+ const ex=tab=='tong'?`<select id="sel">${db.du_an.map(d=>`<option value="${d.id}">${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select><button class="y" onclick="ct(+$('#sel').value)">Xuất theo dõi 1 công trình</button><button class="y" onclick="ct()">Xuất theo dõi tất cả</button><button class="y" onclick="bcAll()">Báo cáo tổng hợp ALL</button>`:tab=='qh'?`Cảnh báo trước hạn (ngày): <input type="number" min="0" style="width:70px" value="${sh}" oninput="sh=Math.max(0,+this.value||0);tbl();banner()">`:'';
+ $('#main').innerHTML=`<div class="tb">${t.f&&can()?'<button class="g" onclick="ed()">+ Thêm</button>':''}<button class="y" onclick="xuat()">Xuất Excel</button><input placeholder="Tìm kiếm..." value="${esc(q)}" oninput="q=this.value.toLowerCase();tbl()">${ex}</div><div id="tbl" class="sc"></div>`;tbl()}
+function tbl(){const a=document.activeElement,af=a&&/^fi\d+$/.test(a.id)?a.id:'',t=T[tab],rs=t.r().map(r=>({r,v:t.c.map(c=>c[1](r))})).filter(x=>!q||x.v.join(' ').toLowerCase().includes(q)).filter(x=>fq.every((f,i)=>!f||String(x.v[i]).toLowerCase().includes(f)));
+ let h='<table><thead><tr>'+t.c.map(c=>`<th>${c[0]}</th>`).join('')+(t.f&&can()?'<th></th>':'')+'</tr><tr>'+t.c.map((c,i)=>`<td style="background:#fafafa"><input id="fi${i}" placeholder="lọc" style="width:100%;box-sizing:border-box" value="${esc(fq[i]||'')}" oninput="fq[${i}]=this.value.toLowerCase();tbl()"></td>`).join('')+(t.f&&can()?'<td></td>':'')+'</tr></thead><tbody>';
+ rs.forEach(({r,v})=>h+=`<tr class="${t.rc?t.rc(r):''}">`+v.map((x,i)=>t.c[i][2]?`<td class="n">${fmt(x)}</td>`:`<td>${esc(x)}</td>`).join('')+(t.f&&can()?`<td class="a"><button onclick="ed('${r.id}')">✎</button> <button onclick="rm('${r.id}')">🗑</button></td>`:'')+'</tr>');
+ if(rs.length&&t.c.some(c=>c[2]))h+='<tr class="t">'+t.c.map((c,i)=>`<td>${c[2]?fmt(rs.reduce((s,x)=>s+(+x.v[i]||0),0)):i==1?'TỔNG CỘNG':''}</td>`).join('')+(t.f&&can()?'<td></td>':'')+'</tr>';
+ $('#tbl').innerHTML=h+`</tbody></table><p class="m">Số dòng: ${rs.length}</p>`;if(af){const e=$('#'+af);e.focus();e.setSelectionRange(99,99)}}
+
+const inp=(f,v)=>{v=v??'';const n=`name="${f.k}"`;
+ if(f.t=='s')return`<select ${n}>${f.o.map(o=>`<option${o==v?' selected':''}>${o}</option>`).join('')}</select>`;
+ if(f.t=='c')return`<select ${n}></select>`;
+ if(f.t=='p')return`<select ${n}><option value="">-- chọn công trình --</option>${db.du_an.map(d=>`<option value="${d.id}"${d.id==v?' selected':''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>`;
+ return`<input ${n} type="${f.t=='d'?'date':f.t=='w'?'password':'text'}" value="${esc(v)}"${f.t=='n'||f.t=='i'?' inputmode="decimal"':''}>`};
+function ed(id){const t=T[tab],o=id?db[tab].find(x=>x.id==id):null,r={...(o||{})};
+ if(!o)t.f.forEach(f=>{if(f.t=='d')r[f.k]=today();if(f.t=='i')r[f.k]=0;if(f.k=='dv')r[f.k]='ngày'});
+ DL.innerHTML=`<form id="frm"><h3>${o?'Sửa':'Thêm'}: ${t.n}</h3>${t.f.map(f=>`<label>${f.l}${inp(f,r[f.k])}</label>`).join('')}<div id="hint"></div><div class="bt"><button type="button" onclick="DL.close()">Hủy</button><button class="pri">Lưu</button></div></form>`;
+ const F=$('#frm'),hint=()=>{if(tab!='hop_dong')return;const a=+F.da.value,c=F.cp.value,cp=sum(db.chi_phi.filter(x=>x.da==a&&x.loai==c)),k=sum(db.hop_dong.filter(x=>x.da==a&&x.cp==c&&x.id!=id));$('#hint').textContent=`Chi phí cơ cấu: ${fmt(cp)} | Đã ký HĐ khác: ${fmt(k)} | Còn được ký: ${fmt(cp-k)}`},
+ fill=()=>{if(!F.cp)return;const cur=F.cp.value||r.cp;F.cp.innerHTML=db.chi_phi.filter(x=>x.da==F.da.value).map(x=>`<option>${esc(x.loai)}</option>`).join('');F.cp.value=cur;hint()};
+ if(F.cp){F.da.onchange=fill;F.cp.onchange=hint;fill()}
+ F.onsubmit=async e=>{e.preventDefault();const n={...r};
+  t.f.forEach(f=>{const v=F[f.k].value;n[f.k]=f.t=='n'?pn(v):f.t=='i'?Math.round(pn(v)):f.t=='p'?+v||0:v.trim()});
+  const er=V[tab](n,o);if(er)return alert(er);
+  const r2=tab=='nd'?await api({a:'uset',...n}):await api({a:'ops',ops:[{t:tab,op:'set',r:n}]});
+  if(r2){DL.close();setDb(r2.db)}};
+ DL.showModal()}
+async function rm(id){const r=db[tab].find(x=>x.id==id);
+ if(tab=='chi_phi'&&db.hop_dong.some(x=>x.da==r.da&&x.cp==r.loai))return alert('Chi phí này đang có hợp đồng, hãy xóa hợp đồng trước');
+ if(!confirm('Xóa dòng này'+(tab=='du_an'?' và toàn bộ chi phí, hợp đồng, phát sinh của công trình':'')+'?'))return;
+ const r2=tab=='nd'?await api({a:'udel',user:id}):await api({a:'ops',ops:[{t:tab,op:'del',id:+id},...(tab=='du_an'?['chi_phi','hop_dong','phat_sinh'].flatMap(k=>db[k].filter(x=>x.da==id).map(x=>({t:k,op:'del',id:x.id}))):[])]});
+ if(r2)setDb(r2.db)}
+function bcAll(){const wb=XLSX.utils.book_new();['tong','du_an','chi_phi','hop_dong','phat_sinh','qh'].forEach(k=>{const t=T[k];xl(wb,t.n,[t.c.map(c=>c[0]),...t.r().map(r=>t.c.map(c=>c[1](r)))])});XLSX.writeFile(wb,'BAO_CAO_TONG_HOP_ALL_'+today()+'.xlsx')}
+
+function xl(wb,name,aoa){const ws=XLSX.utils.aoa_to_sheet(aoa),w=[];
+ aoa.forEach(r=>r.forEach((c,i)=>w[i]=Math.max(w[i]||10,Math.min(60,String(c??'').length+2))));
+ ws['!cols']=w.map(wch=>({wch}));Object.values(ws).forEach(c=>{if(c&&c.t=='n')c.z='#,##0'});XLSX.utils.book_append_sheet(wb,ws,name)}
+function xuat(){const t=T[tab],wb=XLSX.utils.book_new();xl(wb,t.n,[t.c.map(c=>c[0]),...t.r().map(r=>t.c.map(c=>c[1](r)))]);XLSX.writeFile(wb,'EXPORT_'+t.n+'_'+today()+'.xlsx')}
+function sheetCT(d){const f=(a,b)=>a.ngay<b.ngay?-1:1,hd=db.hop_dong.filter(x=>x.da==d.id).sort(f),ps=db.phat_sinh.filter(x=>x.da==d.id).sort(f);
+ return[['THEO DÕI CÔNG TRÌNH'],[],['Tên công trình',d.ten],['Tổng mức đầu tư',+d.tmdt||0],['Chủ đầu tư',d.cdt||''],['Mã dự án',d.ma],[],
+ ['I. HỢP ĐỒNG'],['Số hợp đồng','Ngày tháng năm','Số tiền'],...hd.map(x=>[x.so,fd(x.ngay),x.tien]),['','TỔNG CỘNG',sum(hd)],[],
+ ['II. THANH TOÁN'],['Ngày tháng năm','Nội dung thanh toán','Số tiền'],...ps.map(x=>[fd(x.ngay),`[${x.loai}] ${x.nd||''}`.trim(),x.tien]),
+ ...['Thanh toán','Tạm ứng','Thu hồi'].map(l=>['','Tổng '+l.toLowerCase(),sum(ps.filter(x=>x.loai==l))])]}
+function ct(id){const L=id?[da(id)]:db.du_an;if(!L.length||!L[0].id)return alert('Chưa có công trình nào để xuất');
+ const wb=XLSX.utils.book_new(),u=new Set();
+ L.forEach(d=>{const b=(d.ma||'CT'+d.id).replace(/[\[\]:*?\/\\]/g,'_').slice(0,28);let n=b,k=2;while(u.has(n.toLowerCase()))n=b.slice(0,25)+'_'+k++;u.add(n.toLowerCase());xl(wb,n,sheetCT(d))});
+ XLSX.writeFile(wb,'THEO_DOI_'+(id?da(id).ma:'TAT_CA')+'_'+today()+'.xlsx')}
+
+function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='quanly_von_'+today()+'.json';a.click()}
+function im(f){if(!f)return;const rd=new FileReader();rd.onload=async()=>{try{const d=JSON.parse(rd.result);if(!d.du_an||!d.chi_phi||!d.hop_dong||!d.phat_sinh)throw 0;
+ if(!confirm('Ghi đè TOÀN BỘ dữ liệu hiện tại bằng tệp này?'))return;
+ const r=await api({a:'imp',db:{du_an:d.du_an,chi_phi:d.chi_phi,hop_dong:d.hop_dong,phat_sinh:d.phat_sinh}});if(r)setDb(r.db)}catch(e){alert('Tệp không đúng định dạng sao lưu của phần mềm')}};rd.readAsText(f)}
+
+$('#lf').onsubmit=async e=>{e.preventDefault();const r=await api({a:'login',user:e.target.u.value.trim(),pass:e.target.p.value});if(!r)return;
+ S={t:r.t,user:r.user,name:r.name,role:r.role};sessionStorage.setItem('qlv_s',JSON.stringify(S));$('#lgd').close();setDb(r.db);start()};
+$('#lgd').oncancel=e=>e.preventDefault();
+if(S)api({a:'load'}).then(r=>{if(r){setDb(r.db);start()}});else $('#lgd').showModal();
+</script></body></html>
