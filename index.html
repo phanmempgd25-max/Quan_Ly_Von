@@ -122,7 +122,7 @@ const inp=(f,v)=>{v=v??'';const n=`name="${f.k}"`;
  if(f.t=='c')return`<select ${n}></select>`;
  if(f.t=='p')return`<select ${n}><option value="">-- chọn công trình --</option>${db.du_an.map(d=>`<option value="${d.id}"${d.id==v?' selected':''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>`;
  return`<input ${n} type="${f.t=='d'?'date':f.t=='w'?'password':'text'}" value="${esc(v)}"${f.t=='n'||f.t=='i'?' inputmode="decimal"':''}>`};
-function ed(id){const t=T[tab],o=id?db[tab].find(x=>x.id==id):null,r={...(o||{})};
+function ed(id){const t=T[tab],o=id?(tab=='nd'?db.users:db[tab]).find(x=>x.id==id):null,r={...(o||{})};
  if(!o)t.f.forEach(f=>{if(f.t=='d')r[f.k]=today();if(f.t=='i')r[f.k]=0;if(f.k=='dv')r[f.k]='ngày'});
  DL.innerHTML=`<form id="frm"><h3>${o?'Sửa':'Thêm'}: ${t.n}</h3>${t.f.map(f=>`<label>${f.l}${inp(f,r[f.k])}</label>`).join('')}<div id="hint"></div><div class="bt"><button type="button" onclick="DL.close()">Hủy</button><button class="pri">Lưu</button></div></form>`;
  const F=$('#frm'),hint=()=>{if(tab!='hop_dong')return;const a=+F.da.value,c=F.cp.value,cp=sum(db.chi_phi.filter(x=>x.da==a&&x.loai==c)),k=sum(db.hop_dong.filter(x=>x.da==a&&x.cp==c&&x.id!=id));$('#hint').textContent=`Chi phí cơ cấu: ${fmt(cp)} | Đã ký HĐ khác: ${fmt(k)} | Còn được ký: ${fmt(cp-k)}`},
@@ -134,7 +134,7 @@ function ed(id){const t=T[tab],o=id?db[tab].find(x=>x.id==id):null,r={...(o||{})
   const r2=tab=='nd'?await api({a:'uset',...n}):await api({a:'ops',ops:[{t:tab,op:'set',r:n}]});
   if(r2){DL.close();setDb(r2.db)}};
  DL.showModal()}
-async function rm(id){const r=db[tab].find(x=>x.id==id);
+async function rm(id){const r=(tab=='nd'?db.users:db[tab]).find(x=>x.id==id);
  if(tab=='chi_phi'&&db.hop_dong.some(x=>x.da==r.da&&x.cp==r.loai))return alert('Chi phí này đang có hợp đồng, hãy xóa hợp đồng trước');
  if(!confirm('Xóa dòng này'+(tab=='du_an'?' và toàn bộ chi phí, hợp đồng, phát sinh của công trình':'')+'?'))return;
  const r2=tab=='nd'?await api({a:'udel',user:id}):await api({a:'ops',ops:[{t:tab,op:'del',id:+id},...(tab=='du_an'?['chi_phi','hop_dong','phat_sinh'].flatMap(k=>db[k].filter(x=>x.da==id).map(x=>({t:k,op:'del',id:x.id}))):[])]});
