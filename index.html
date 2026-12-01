@@ -2,6 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quản lý vốn dự án</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
 body{margin:0;font:14px Arial,sans-serif;color:#222;background:#f5f6fa}
 header{background:#1A237E;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
@@ -36,7 +37,7 @@ footer{padding:10px 16px;text-align:right;color:#555;font-style:italic;font-size
 <dialog id="lgd"><form id="lf"><h3>Đăng nhập hệ thống</h3><label>Tên đăng nhập<input name="u" autocomplete="username"></label><label>Mật khẩu<input name="p" type="password" autocomplete="current-password"></label><div class="bt"><button class="pri">Đăng nhập</button></div></form></dialog>
 <footer>Dữ liệu dùng chung, lưu trên Google Sheet | Tác giả: Nguyễn Quỳnh Lưu - KBNN KV VIII - PGD 25</footer>
 <script>
-const API='https://script.google.com/macros/s/AKfycbzhYu32JTp0MIq56StxesZnrV8T2iFbcBCRp9lrdQ45eQyfKJIxFCP0-BeJ1rNg7V5EnQ/exec',$=s=>document.querySelector(s),DL=$('#dlg');
+const API='https://script.google.com/macros/library/d/1HIch0Krv78ZadrLjtZndw1uGBTP1Dcp1tyM__6T48ry1ASK-v91NLIJB/2',$=s=>document.querySelector(s),DL=$('#dlg');
 let db={du_an:[],chi_phi:[],hop_dong:[],phat_sinh:[]},S=JSON.parse(sessionStorage.getItem('qlv_s')||'null'),tab='du_an',q='',sh=7,fq=[];
 const can=()=>S&&S.role!='Lãnh đạo',out=()=>{sessionStorage.removeItem('qlv_s');location.reload()},NUM=['id','da','tien','tmdt','dtkd','dtn','tg','lan_tu','lan_th','ngay_th'];
 async function api(b){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({...b,t:S&&S.t})})).json();
@@ -54,7 +55,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 const LCP=['Xây lắp','Thiết bị','QLDA','Tư vấn','Khác','Dự phòng'],F_=(k,l,t,o)=>({k,l,t,o});
 const M=r=>da(r.da).ma,TN=r=>da(r.da).ten;
 const T={
-du_an:{n:'Dự án',f:[F_('ma','Mã dự án','t'),F_('ten','Tên công trình','t'),F_('cdt','Chủ đầu tư','t'),F_('nam','Năm ngân sách','t'),F_('lns','Loại ngân sách','s',['Ngân sách Trung ương','Ngân sách địa phương']),F_('tmdt','Tổng mức đầu tư','n'),F_('dtkd','Dự toán kéo dài','n'),F_('dtn','Dự toán năm','n'),F_('nv','Nguồn vốn','t'),F_('ctmtqg','Mã CTMTQG','t'),F_('nkc','Năm khởi công','t'),F_('nht','Năm hoàn thành','t')],
+du_an:{n:'Dự án',f:[F_('ma','Mã dự án','t'),F_('ten','Tên công trình','t'),F_('cdt','Chủ đầu tư','t'),F_('nam','Năm ngân sách','t'),F_('lns','Loại ngân sách','s',['Ngân sách Trung ương','Ngân sách địa phương']),F_('tmdt','Tổng mức đầu tư','n'),F_('dtkd','Dự toán kéo dài','n'),F_('dtn','Dự toán năm','n'),F_('nv','Nguồn vốn','t'),F_('ctmtqg','Mã CTMTQG','t'),F_('nkc','Năm khởi công','t'),F_('nht','Năm hoàn thành','t'),F_('owner','Người phụ trách (tài khoản)','t')],
  c:[['Mã dự án',r=>r.ma],['Tên công trình',r=>r.ten],['Chủ đầu tư',r=>r.cdt],['Năm NS',r=>r.nam],['TMĐT',r=>r.tmdt,1],['Tổng dự toán',r=>(+r.dtkd||0)+(+r.dtn||0),1]],r:()=>db.du_an},
 chi_phi:{n:'Chi phí (cơ cấu TMĐT)',f:[F_('da','Công trình','p'),F_('loai','Loại chi phí','t'),F_('tien','Số tiền','n')],
  c:[['Mã dự án',M],['Tên công trình',TN],['Loại chi phí',r=>r.loai],['Số tiền',r=>r.tien,1]],r:()=>db.chi_phi},
@@ -71,8 +72,9 @@ Object.assign(T.hop_dong,{g:1,d:[2,3,4,5,6,7,8,9,10],sh:['Số dòng','Tổng h�
 Object.assign(T.phat_sinh,{g:1,d:[0,3,4,5,6,7],sh:['Số dòng','Thanh toán','Tạm ứng','Thu hồi'],sf:L=>[L.length,...['Thanh toán','Tạm ứng','Thu hồi'].map(l=>sum(L.filter(x=>x.loai==l)))]});
 T.nd={n:'Người dùng',f:[F_('user','Tên đăng nhập','t'),F_('name','Họ tên','t'),F_('role','Vai trò','s',['Giao dịch viên','Lãnh đạo','Admin']),F_('pass','Mật khẩu (bỏ trống = giữ nguyên)','w')],c:[['Tên đăng nhập',r=>r.user],['Họ tên',r=>r.name],['Vai trò',r=>r.role]],r:()=>db.users||[]};
 ['du_an','chi_phi','hop_dong','phat_sinh'].forEach(k=>T[k].c.push(['Người nhập',r=>r.by||'']));
+T.du_an.c.push(['Người phụ trách',r=>r.owner||'']);
 const V={
-du_an:r=>!r.ma||!r.ten?'Nhập mã dự án và tên công trình':'',
+du_an:r=>!r.ma||!r.ten?'Nhập mã dự án và tên công trình':db.du_an.some(x=>String(x.ma)==r.ma&&x.id!=r.id)?'Mã dự án đã tồn tại':S.role=='Admin'&&r.owner&&!db.users.some(u=>u.user==r.owner)?'Tài khoản phụ trách không tồn tại':'',
 nd:(r,o)=>!r.user?'Nhập tên đăng nhập':!o&&db.users.some(x=>x.user==r.user)?'Tên đăng nhập đã tồn tại':(o?r.pass&&r.pass.length<6:r.pass.length<6)?'Mật khẩu tối thiểu 6 ký tự':'',
 chi_phi:(r,o)=>{if(!r.da||!r.loai)return'Chọn công trình và loại chi phí';
  const k=db.chi_phi.filter(x=>x.da==r.da&&x.id!=r.id);
@@ -112,7 +114,7 @@ function pop(){const a=tinh().filter(r=>r.nh<2);if(!a.length)return;
 
 function show(){const t=T[tab];
  $('#nav').innerHTML=Object.keys(T).filter(k=>k!='nd'||S.role=='Admin').map((k,i)=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';q='';fq=[];show()">${i+1}. ${T[k].n}</button>`).join('');
- const ex0=tab=='tong'?`<select id="sel">${db.du_an.map(d=>`<option value="${d.id}">${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select><button class="y" onclick="ct(+$('#sel').value)">Xuất theo dõi 1 công trình</button><button class="y" onclick="ct()">Xuất theo dõi tất cả</button><button class="y" onclick="bcAll()">Báo cáo tổng hợp ALL</button>`:tab=='qh'?`Cảnh báo trước hạn (ngày): <input type="number" min="0" style="width:70px" value="${sh}" oninput="sh=Math.max(0,+this.value||0);tbl();banner()">`:'',ex=ex0+(['du_an','chi_phi'].includes(tab)&&can()?`<label class="btn y">⬆ Upload KHV / Cơ cấu chi phí<input type="file" multiple accept=".xlsx,.xls" onchange="up(this.files).finally(()=>this.value='')"></label>`:'')+(t.g?'<button onclick="ea(1)">Mở tất cả</button><button onclick="ea(0)">Thu gọn</button>':'');
+ const ex0=tab=='tong'?`<select id="sel">${db.du_an.map(d=>`<option value="${d.id}">${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select><button class="y" onclick="ct(+$('#sel').value)">Xuất theo dõi 1 công trình</button><button class="y" onclick="ct()">Xuất theo dõi tất cả</button><button class="y" onclick="bcAll()">Báo cáo tổng hợp ALL</button>`:tab=='qh'?`Cảnh báo trước hạn (ngày): <input type="number" min="0" style="width:70px" value="${sh}" oninput="sh=Math.max(0,+this.value||0);tbl();banner()">`:'',ex=ex0+(['du_an','chi_phi'].includes(tab)&&can()?`<label class="btn y">⬆ Upload KHV / Cơ cấu chi phí<input type="file" multiple accept=".xlsx,.xls" onchange="up(this.files).finally(()=>this.value='')"></label>`:'')+(tab=='du_an'&&S.role=='Admin'?'<button class="y" onclick="asg()">Gán người phụ trách</button>':'')+(t.g?'<button onclick="ea(1)">Mở tất cả</button><button onclick="ea(0)">Thu gọn</button>':'');
  $('#main').innerHTML=`<div class="tb">${t.f&&can()?'<button class="g" onclick="ed()">+ Thêm</button>':''}<button class="y" onclick="xuat()">Xuất Excel</button><input placeholder="Tìm kiếm..." value="${esc(q)}" oninput="q=this.value.toLowerCase();tbl()">${ex}</div><div id="tbl" class="sc"></div>`;tbl()}
 function tbl(){const a=document.activeElement,af=a&&/^fi\d+$/.test(a.id)?a.id:'',t=T[tab],rs=t.r().map(r=>({r,v:t.c.map(c=>c[1](r))})).filter(x=>!q||x.v.join(' ').toLowerCase().includes(q)).filter(x=>fq.every((f,i)=>!f||String(x.v[i]).toLowerCase().includes(f)));
  if(t.g){grp(t,rs);return}
@@ -126,14 +128,14 @@ const inp=(f,v)=>{v=v??'';const n=`name="${f.k}"`;
  if(f.t=='c')return`<select ${n}></select>`;
  if(f.t=='p')return`<select ${n}><option value="">-- chọn công trình --</option>${db.du_an.map(d=>`<option value="${d.id}"${d.id==v?' selected':''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>`;
  return`<input ${n} type="${f.t=='d'?'date':f.t=='w'?'password':'text'}" value="${esc(v)}"${f.t=='n'||f.t=='i'?' inputmode="decimal"':''}>`};
-function ed(id,pre){const t=T[tab],o=id?(tab=='nd'?db.users:db[tab]).find(x=>x.id==id):null,r={...(o||{}),...(!id&&pre?{da:pre}:{})};
+function ed(id,pre){const t=T[tab],FL=t.f.filter(f=>f.k!='owner'||S.role=='Admin'),o=id?(tab=='nd'?db.users:db[tab]).find(x=>x.id==id):null,r={...(o||{}),...(!id&&pre?{da:pre}:{})};
  if(!o)t.f.forEach(f=>{if(f.t=='d')r[f.k]=today();if(f.t=='i')r[f.k]=0;if(f.k=='dv')r[f.k]='ngày'});
- DL.innerHTML=`<form id="frm"><h3>${o?'Sửa':'Thêm'}: ${t.n}</h3>${t.f.map(f=>`<label>${f.l}${inp(f,r[f.k])}</label>`).join('')}<div id="hint"></div><div class="bt"><button type="button" onclick="DL.close()">Hủy</button><button class="pri">Lưu</button></div></form>`;
+ DL.innerHTML=`<form id="frm"><h3>${o?'Sửa':'Thêm'}: ${t.n}</h3>${FL.map(f=>`<label>${f.l}${inp(f,r[f.k])}</label>`).join('')}<div id="hint"></div><div class="bt"><button type="button" onclick="DL.close()">Hủy</button><button class="pri">Lưu</button></div></form>`;
  const F=$('#frm'),hint=()=>{if(tab!='hop_dong')return;const a=+F.da.value,c=F.cp.value,cp=sum(db.chi_phi.filter(x=>x.da==a&&x.loai==c)),k=sum(db.hop_dong.filter(x=>x.da==a&&x.cp==c&&x.id!=id));$('#hint').textContent=`Chi phí cơ cấu: ${fmt(cp)} | Đã ký HĐ khác: ${fmt(k)} | Còn được ký: ${fmt(cp-k)}`},
  fill=()=>{if(!F.cp)return;const cur=F.cp.value||r.cp;F.cp.innerHTML=db.chi_phi.filter(x=>x.da==F.da.value).map(x=>`<option>${esc(x.loai)}</option>`).join('');F.cp.value=cur;hint()};
  if(F.cp){F.da.onchange=fill;F.cp.onchange=hint;fill()}
  F.onsubmit=async e=>{e.preventDefault();const n={...r};
-  t.f.forEach(f=>{const v=F[f.k].value;n[f.k]=f.t=='n'?pn(v):f.t=='i'?Math.round(pn(v)):f.t=='p'?+v||0:v.trim()});
+  FL.forEach(f=>{const v=F[f.k].value;n[f.k]=f.t=='n'?pn(v):f.t=='i'?Math.round(pn(v)):f.t=='p'?+v||0:v.trim()});
   const er=V[tab](n,o);if(er)return alert(er);
   const r2=tab=='nd'?await api({a:'uset',...n}):await api({a:'ops',ops:[{t:tab,op:'set',r:n}]});
   if(r2){DL.close();setDb(r2.db)}};
@@ -143,22 +145,56 @@ async function rm(id){const r=(tab=='nd'?db.users:db[tab]).find(x=>x.id==id);
  if(!confirm('Xóa dòng này'+(tab=='du_an'?' và toàn bộ chi phí, hợp đồng, phát sinh của công trình':'')+'?'))return;
  const r2=tab=='nd'?await api({a:'udel',user:id}):await api({a:'ops',ops:[{t:tab,op:'del',id:+id},...(tab=='du_an'?['chi_phi','hop_dong','phat_sinh'].flatMap(k=>db[k].filter(x=>x.da==id).map(x=>({t:k,op:'del',id:x.id}))):[])]});
  if(r2)setDb(r2.db)}
-function bcAll(){const wb=XLSX.utils.book_new();['tong','du_an','chi_phi','hop_dong','phat_sinh','qh'].forEach(k=>{const t=T[k];xl(wb,t.n,[t.c.map(c=>c[0]),...t.r().map(r=>t.c.map(c=>c[1](r)))])});XLSX.writeFile(wb,'BAO_CAO_TONG_HOP_ALL_'+today()+'.xlsx')}
 
-function xl(wb,name,aoa){const ws=XLSX.utils.aoa_to_sheet(aoa),w=[];
- aoa.forEach(r=>r.forEach((c,i)=>w[i]=Math.max(w[i]||10,Math.min(60,String(c??'').length+2))));
- ws['!cols']=w.map(wch=>({wch}));Object.values(ws).forEach(c=>{if(c&&c.t=='n')c.z='#,##0'});XLSX.utils.book_append_sheet(wb,ws,name)}
-function xuat(){const t=T[tab],wb=XLSX.utils.book_new();xl(wb,t.n,[t.c.map(c=>c[0]),...t.r().map(r=>t.c.map(c=>c[1](r)))]);XLSX.writeFile(wb,'EXPORT_'+t.n+'_'+today()+'.xlsx')}
-function sheetCT(d){const f=(a,b)=>a.ngay<b.ngay?-1:1,hd=db.hop_dong.filter(x=>x.da==d.id).sort(f),ps=db.phat_sinh.filter(x=>x.da==d.id).sort(f);
- return[['THEO DÕI CÔNG TRÌNH'],[],['Tên công trình',d.ten],['Tổng mức đầu tư',+d.tmdt||0],['Chủ đầu tư',d.cdt||''],['Mã dự án',d.ma],[],
- ['I. HỢP ĐỒNG'],['Số hợp đồng','Ngày tháng năm','Số tiền'],...hd.map(x=>[x.so,fd(x.ngay),x.tien]),['','TỔNG CỘNG',sum(hd)],[],
- ['II. THANH TOÁN'],['Ngày tháng năm','Nội dung thanh toán','Số tiền'],...ps.map(x=>[fd(x.ngay),`[${x.loai}] ${x.nd||''}`.trim(),x.tien]),
- ...['Thanh toán','Tạm ứng','Thu hồi'].map(l=>['','Tổng '+l.toLowerCase(),sum(ps.filter(x=>x.loai==l))])]}
-function ct(id){const L=id?[da(id)]:db.du_an;if(!L.length||!L[0].id)return alert('Chưa có công trình nào để xuất');
- const wb=XLSX.utils.book_new(),u=new Set();
- L.forEach(d=>{const b=(d.ma||'CT'+d.id).replace(/[\[\]:*?\/\\]/g,'_').slice(0,28);let n=b,k=2;while(u.has(n.toLowerCase()))n=b.slice(0,25)+'_'+k++;u.add(n.toLowerCase());xl(wb,n,sheetCT(d))});
- XLSX.writeFile(wb,'THEO_DOI_'+(id?da(id).ma:'TAT_CA')+'_'+today()+'.xlsx')}
-
+// ===== XUẤT EXCEL (ExcelJS: kẻ khung, gộp ô, định dạng chuẩn) =====
+const BD={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}},FILL=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),
+TT={du_an:'DANH SÁCH DỰ ÁN',chi_phi:'CƠ CẤU CHI PHÍ THEO CÔNG TRÌNH',hop_dong:'DANH SÁCH HỢP ĐỒNG',phat_sinh:'NHẬT KÝ PHÁT SINH THANH TOÁN',tong:'BÁO CÁO TỔNG HỢP VỐN DỰ ÁN',qh:'THEO DÕI TẠM ỨNG QUÁ HẠN THU HỒI',nd:'DANH SÁCH NGƯỜI DÙNG'};
+function mg(ws,r,c1,c2,v,st){if(c2>c1)ws.mergeCells(r,c1,r,c2);const c=ws.getCell(r,c1);c.value=v;Object.assign(c,st||{});if(st&&st.border)for(let i=c1;i<=c2;i++)ws.getCell(r,i).border=st.border;return c}
+function tblXL(ws,r,head,rows,num,tot,fills){
+ head.forEach((h,i)=>{const c=ws.getCell(r,i+1);c.value=h;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=FILL('FF1A237E');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=BD});ws.getRow(r).height=32;
+ rows.forEach((v,k)=>v.forEach((x,i)=>{const c=ws.getCell(r+1+k,i+1);c.value=x===''?null:x;c.border=BD;c.alignment=num.includes(i)?{horizontal:'right',vertical:'middle'}:{vertical:'middle',wrapText:true};if(num.includes(i))c.numFmt='#,##0';if(fills&&fills[k])c.fill=FILL(fills[k])}));
+ let n=r+1+rows.length;
+ if(tot&&rows.length&&num.length){const m=Math.min(...num);
+  head.forEach((_,i)=>{const c=ws.getCell(n,i+1);c.border=BD;c.font={bold:true};c.fill=FILL('FFFFF2CC');if(num.includes(i)){c.value=rows.reduce((s,v)=>s+(+v[i]||0),0);c.numFmt='#,##0';c.alignment={horizontal:'right'}}});
+  if(m>=1)mg(ws,n,1,m,'TỔNG CỘNG',{font:{bold:true,color:{argb:'FFC00000'}},fill:FILL('FFFFF2CC'),alignment:{horizontal:'center'},border:BD});n++}
+ return n}
+function sign(ws,r,nc){const k=Math.max(1,Math.floor(nc/3));
+ [['Người lập biểu',1],['Kế toán trưởng',k+1],['Thủ trưởng đơn vị',2*k+1]].forEach(([t,c],i)=>{if(c<=nc)mg(ws,r,c,i==2?nc:Math.min(nc,c+k-1),t,{font:{bold:true},alignment:{horizontal:'center'}})})}
+function pageXL(wb,name,title,head,rows,num,fills){
+ const ws=wb.addWorksheet(name,{pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}}),nc=head.length;
+ mg(ws,1,1,Math.max(2,Math.ceil(nc/2)),'KBNN KHU VỰC VIII - PGD SỐ 25',{font:{bold:true}});
+ mg(ws,2,1,nc,title,{font:{bold:true,size:15,color:{argb:'FF1A237E'}},alignment:{horizontal:'center'}});
+ mg(ws,3,1,nc,`Ngày xuất: ${fd(today())} — Người xuất: ${S.name}`,{font:{italic:true},alignment:{horizontal:'center'}});
+ const e=tblXL(ws,5,head,rows,num,1,fills);
+ head.forEach((h,i)=>{let w=String(h).length+2;rows.forEach(v=>{w=Math.max(w,(num.includes(i)?fmt(v[i]):String(v[i]??'')).length+2)});ws.getColumn(i+1).width=Math.min(55,Math.max(10,w))});
+ ws.views=[{state:'frozen',ySplit:5}];ws.autoFilter={from:{row:5,column:1},to:{row:5+rows.length,column:nc}};ws.pageSetup.printTitlesRow='5:5';
+ sign(ws,e+1,nc);return ws}
+async function dl(wb,name){const b=await wb.xlsx.writeBuffer(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click()}
+const sheetOf=(wb,k)=>{const t=T[k],rs=t.r();return pageXL(wb,t.n.replace(/[\[\]:*?\/\\]/g,'_').slice(0,31),TT[k]||t.n.toUpperCase(),t.c.map(c=>c[0]),rs.map(r=>t.c.map(c=>c[1](r))),t.c.map((c,i)=>c[2]?i:-1).filter(i=>i>=0),k=='qh'?rs.map(r=>['FFFFCDD2','FFFFE0B2'][r.nh]||null):null)};
+async function xuat(){const wb=new ExcelJS.Workbook();sheetOf(wb,tab);await dl(wb,'EXPORT_'+T[tab].n+'_'+today()+'.xlsx')}
+async function bcAll(){const wb=new ExcelJS.Workbook();['tong','du_an','chi_phi','hop_dong','phat_sinh','qh'].forEach(k=>sheetOf(wb,k));await dl(wb,'BAO_CAO_TONG_HOP_ALL_'+today()+'.xlsx')}
+function ctSheet(wb,d,name){const ws=wb.addWorksheet(name,{pageSetup:{orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+ [30,58,22].forEach((w,i)=>ws.getColumn(i+1).width=w);
+ mg(ws,1,1,3,'KBNN KHU VỰC VIII - PGD SỐ 25',{font:{bold:true}});
+ mg(ws,2,1,3,'THEO DÕI CÔNG TRÌNH',{font:{bold:true,size:15,color:{argb:'FF1A237E'}},alignment:{horizontal:'center'}});
+ mg(ws,3,1,3,`Ngày xuất: ${fd(today())} — Người xuất: ${S.name}`,{font:{italic:true},alignment:{horizontal:'center'}});
+ let r=5;
+ [['Tên công trình',d.ten],['Tổng mức đầu tư',+d.tmdt||0],['Chủ đầu tư',d.cdt||''],['Mã dự án',d.ma]].forEach(([l,v])=>{const a=ws.getCell(r,1);a.value=l;a.font={bold:true};a.fill=FILL('FFE8EAF6');a.border=BD;a.alignment={vertical:'middle'};
+  const c=mg(ws,r,2,3,v,{border:BD,alignment:{horizontal:'left',vertical:'middle',wrapText:true}});if(typeof v=='number')c.numFmt='#,##0';if(String(v).length>70)ws.getRow(r).height=32;r++});
+ const f=(a,b)=>a.ngay<b.ngay?-1:1,hd=db.hop_dong.filter(x=>x.da==d.id).sort(f),ps=db.phat_sinh.filter(x=>x.da==d.id).sort(f),
+ sec=t=>{mg(ws,r,1,3,t,{font:{bold:true,size:12,color:{argb:'FF1A237E'}}});r++};
+ r++;sec('I. HỢP ĐỒNG');r=tblXL(ws,r,['Số hợp đồng','Ngày tháng năm','Số tiền'],hd.map(x=>[x.so,fd(x.ngay),x.tien]),[2],1);
+ r++;sec('II. THANH TOÁN');r=tblXL(ws,r,['Ngày tháng năm','Nội dung thanh toán','Số tiền'],ps.map(x=>[fd(x.ngay),`[${x.loai}] ${x.nd||''}`.trim(),x.tien]),[2],0);
+ ['Thanh toán','Tạm ứng','Thu hồi'].forEach(l=>{mg(ws,r,1,2,'Tổng '+l.toLowerCase(),{font:{bold:true},alignment:{horizontal:'right'},border:BD,fill:FILL('FFFFF2CC')});
+  const c=ws.getCell(r,3);c.value=sum(ps.filter(x=>x.loai==l));c.numFmt='#,##0';c.font={bold:true};c.border=BD;c.fill=FILL('FFFFF2CC');c.alignment={horizontal:'right'};r++});
+ sign(ws,r+1,3)}
+async function ct(id){const L=id?[da(id)]:db.du_an;if(!L.length||!L[0].id)return alert('Chưa có công trình nào để xuất');
+ const wb=new ExcelJS.Workbook(),u=new Set();
+ L.forEach(d=>{const b=(d.ma||'CT'+d.id).replace(/[\[\]:*?\/\\]/g,'_').slice(0,28);let n=b,k=2;while(u.has(n.toLowerCase()))n=b.slice(0,25)+'_'+k++;u.add(n.toLowerCase());ctSheet(wb,d,n)});
+ await dl(wb,'THEO_DOI_'+(id?da(id).ma:'TAT_CA')+'_'+today()+'.xlsx')}
+function asg(){const us=db.users||[];DL.innerHTML=`<h3>Gán người phụ trách công trình</h3><label>Tài khoản được gán<select id="au">${us.map(u=>`<option>${esc(u.user)}</option>`).join('')}</select></label><input placeholder="Lọc theo mã / tên / người phụ trách..." oninput="afl(this.value.toLowerCase())" style="width:100%;box-sizing:border-box;margin:6px 0"><div class="sc" style="max-height:45vh"><table><tr><th><input type="checkbox" onclick="document.querySelectorAll('.ar').forEach(t=>{if(t.style.display!='none')t.querySelector('input').checked=this.checked})"></th><th>Mã dự án</th><th>Tên công trình</th><th>Phụ trách</th></tr>${db.du_an.map(d=>`<tr class="ar" data-s="${esc((d.ma+' '+d.ten+' '+(d.owner||'')).toLowerCase())}"><td><input type="checkbox" value="${d.id}"></td><td>${esc(d.ma)}</td><td>${esc(d.ten)}</td><td>${esc(d.owner||'')}</td></tr>`).join('')}</table></div><div class="bt"><button onclick="DL.close()">Hủy</button><button class="pri" onclick="asg2()">Gán</button></div>`;DL.showModal()}
+const afl=f=>document.querySelectorAll('.ar').forEach(t=>t.style.display=t.dataset.s.includes(f)?'':'none');
+async function asg2(){const ids=[...document.querySelectorAll('.ar input:checked')].map(c=>+c.value);if(!ids.length)return alert('Chọn ít nhất một công trình');const r=await api({a:'own',ids,user:$('#au').value});if(r){DL.close();setDb(r.db);alert('Đã gán '+ids.length+' công trình')}}
 const tx=x=>String(x??'').trim(),pv=s=>typeof s=='number'?s:(+tx(s).replace(/\./g,'').replace(',','.')||0),OP={};
 function tg(k){OP[tab+'|'+k]=!OP[tab+'|'+k];tbl()}
 function ea(v){db.du_an.forEach(d=>OP[tab+'|'+d.id]=!!v);tbl()}
@@ -181,12 +217,12 @@ function pKHV(A){const hi=A.findIndex(r=>r.some(c=>tx(c)=='Số KHV'));if(hi<0)r
   const ct=tx(r[c.ct]),nv=tx(r[c.nv]);if(ct&&ct!='00000')p.ct.add(ct);if(nv)p.nv.add(nv)});
  return{ni,P,bo}}
 // Sổ theo dõi ghi nhận tiết mục: mỗi "Tên tiết mục" = 1 loại chi phí, cộng giá trị quy đổi VNĐ theo công trình
-function pCC(A){if(!A.some(r=>tx(r[1]).startsWith('Mã dự án:')))return null;let ma='',ci=null;const P={};
- A.forEach(r=>{const b=tx(r[1]);
-  if(b.startsWith('Mã dự án:')){ma=b.slice(9).trim();P[ma]??={ma,ten:'',L:{}}}
-  else if(b.startsWith('Tên dự án:')&&ma)P[ma].ten=b.slice(10).trim();
-  else if(r.some(c=>tx(c)=='Tên tiết mục'))ci={l:r.findIndex(c=>tx(c)=='Tên tiết mục'),v:r.findIndex(c=>tx(c).includes('quy đổi ra VNĐ')),k:r.findIndex(c=>tx(c).includes('bằng nguyên tệ'))};
-  else if(ma&&ci&&/^\d+$/.test(b)){const l=tx(r[ci.l]);if(!l||/^\d+$/.test(l))return;P[ma].L[l]=(P[ma].L[l]||0)+pv(tx(r[ci.v])!==''?r[ci.v]:r[ci.k])}});
+function pCC(A){if(!A.some(r=>r.some(c=>tx(c).startsWith('Mã dự án:'))))return null;let ma='',ci=null;const P={};
+ A.forEach(r=>{const f=p=>{const c=r.find(c=>tx(c).startsWith(p));return c===undefined?null:tx(c).slice(p.length).trim()},m=f('Mã dự án:'),t=f('Tên dự án:');
+  if(m!==null){ma=m;P[ma]??={ma,ten:'',L:{}}}
+  else if(t!==null&&ma)P[ma].ten=t;
+  else if(r.some(c=>tx(c)=='Tên tiết mục'))ci={s:r.findIndex(c=>tx(c)=='STT'),l:r.findIndex(c=>tx(c)=='Tên tiết mục'),v:r.findIndex(c=>tx(c).includes('quy đổi ra VN')),k:r.findIndex(c=>tx(c).includes('bằng nguyên tệ'))};
+  else if(ma&&ci&&ci.s>=0&&/^\d+$/.test(tx(r[ci.s]))){const l=tx(r[ci.l]);if(!l||/^\d+$/.test(l))return;P[ma].L[l]=(P[ma].L[l]||0)+pv(ci.v>=0&&tx(r[ci.v])!==''?r[ci.v]:r[ci.k])}});
  return P}
 async function up(fs){if(!can())return;let K=null,C=null;const er=[];
  for(const f of fs){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),k=pKHV(A),c=k?null:pCC(A);
@@ -197,10 +233,10 @@ async function up(fs){if(!can())return;let K=null,C=null;const er=[];
  const o1=[];
  ms.forEach(m=>{const d=ex(m),k=K&&K.P[m];if(d&&!k)return;const r={...(d||{ma:m,ten:(k&&k.ten)||C[m].ten||m,tmdt:0})};
   if(k){r.ten=k.ten||r.ten;r.nam=String(K.ni);r.dtkd=k.kd;r.dtn=k.n;if(k.ct.size)r.ctmtqg=[...k.ct].join(', ');if(k.nv.size)r.nv=[...k.nv].join(', ')}
-  o1.push({t:'du_an',op:'set',r})});
+  o1.push({t:'du_an',op:'set',r,sd:1})});
  if(o1.length){const r1=await api({a:'ops',ops:o1});if(!r1)return;setDb(r1.db)}
  let nc=0;
- if(C){const o2=[];cn.forEach(m=>{const d=ex(m),L=C[m].L;let tot=0;
+ if(C){const o2=[];cn.forEach(m=>{const d=ex(m);if(!d)return;const L=C[m].L;let tot=0;
   Object.keys(L).forEach(l=>{const e=db.chi_phi.find(x=>x.da==d.id&&x.loai==l);o2.push({t:'chi_phi',op:'set',r:{...(e||{da:d.id,loai:l}),tien:L[l]}});nc++});
   tot=sum(db.chi_phi.filter(x=>x.da==d.id&&!(x.loai in L)))+sum(Object.keys(L).map(l=>({tien:L[l]})));
   if(tot>(+d.tmdt||0))o2.push({t:'du_an',op:'set',r:{...d,tmdt:tot}})});
