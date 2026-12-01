@@ -37,7 +37,7 @@ footer{padding:10px 16px;text-align:right;color:#555;font-style:italic;font-size
 <dialog id="lgd"><form id="lf"><h3>Đăng nhập hệ thống</h3><label>Tên đăng nhập<input name="u" autocomplete="username"></label><label>Mật khẩu<input name="p" type="password" autocomplete="current-password"></label><div class="bt"><button class="pri">Đăng nhập</button></div></form></dialog>
 <footer>Dữ liệu dùng chung, lưu trên Google Sheet | Tác giả: Nguyễn Quỳnh Lưu - KBNN KV VIII - PGD 25</footer>
 <script>
-const API='https://script.google.com/macros/library/d/1HIch0Krv78ZadrLjtZndw1uGBTP1Dcp1tyM__6T48ry1ASK-v91NLIJB/2',$=s=>document.querySelector(s),DL=$('#dlg');
+const API='https://script.google.com/macros/s/AKfycbzhYu32JTp0MIq56StxesZnrV8T2iFbcBCRp9lrdQ45eQyfKJIxFCP0-BeJ1rNg7V5EnQ/exec',$=s=>document.querySelector(s),DL=$('#dlg');
 let db={du_an:[],chi_phi:[],hop_dong:[],phat_sinh:[]},S=JSON.parse(sessionStorage.getItem('qlv_s')||'null'),tab='du_an',q='',sh=7,fq=[];
 const can=()=>S&&S.role!='Lãnh đạo',out=()=>{sessionStorage.removeItem('qlv_s');location.reload()},NUM=['id','da','tien','tmdt','dtkd','dtn','tg','lan_tu','lan_th','ngay_th'];
 async function api(b){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({...b,t:S&&S.t})})).json();
