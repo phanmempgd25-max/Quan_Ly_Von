@@ -115,7 +115,7 @@ function pop(){const a=tinh().filter(r=>r.nh<2);if(!a.length)return;
 
 function show(){const t=T[tab];
  $('#nav').innerHTML=Object.keys(T).filter(k=>k!='nd'||S.role=='Admin').map((k,i)=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';q='';fq=[];show()">${i+1}. ${T[k].n}</button>`).join('');
- const ex0=tab=='tong'?`<select id="sel">${db.du_an.map(d=>`<option value="${d.id}">${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select><button class="y" onclick="ct(+$('#sel').value)">Xuất theo dõi 1 công trình</button><button class="y" onclick="ct()">Xuất theo dõi tất cả</button><button class="y" onclick="bcAll()">Báo cáo tổng hợp ALL</button>`:tab=='qh'?`Cảnh báo trước hạn (ngày): <input type="number" min="0" style="width:70px" value="${sh}" oninput="sh=Math.max(0,+this.value||0);tbl();banner()">`:'',ex=ex0+(['du_an','chi_phi'].includes(tab)&&can()?`<label class="btn y">⬆ Upload KHV / Cơ cấu chi phí<input type="file" multiple accept=".xlsx,.xls" onchange="up(this.files).finally(()=>this.value='')"></label>`:'')+(tab=='du_an'&&S.role=='Admin'?'<button class="y" onclick="asg()">Gán người phụ trách</button>':'')+(t.g?'<button onclick="ea(1)">Mở tất cả</button><button onclick="ea(0)">Thu gọn</button>':'');
+ const ex0=tab=='tong'?`<select id="sel">${db.du_an.map(d=>`<option value="${d.id}">${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select><button class="y" onclick="ct(+$('#sel').value)">Xuất theo dõi 1 công trình</button><button class="y" onclick="ct()">Xuất theo dõi tất cả</button><button class="y" onclick="bcAll()">Báo cáo tổng hợp ALL</button>`:tab=='qh'?`Cảnh báo trước hạn (ngày): <input type="number" min="0" style="width:70px" value="${sh}" oninput="sh=Math.max(0,+this.value||0);tbl();banner()">`:'',ex=ex0+(['du_an','chi_phi','phat_sinh'].includes(tab)&&can()?`<label class="btn y">⬆ Upload KHV / Cơ cấu chi phí / Sổ tạm ứng - thanh toán<input type="file" multiple accept=".xlsx,.xls" onchange="up(this.files).finally(()=>this.value='')"></label>`:'')+(tab=='du_an'&&S.role=='Admin'?'<button class="y" onclick="asg()">Gán người phụ trách</button>':'')+(t.g?'<button onclick="ea(1)">Mở tất cả</button><button onclick="ea(0)">Thu gọn</button>':'');
  $('#main').innerHTML=`<div class="tb">${t.f&&can()?'<button class="g" onclick="ed()">+ Thêm</button>':''}<button class="y" onclick="xuat()">Xuất Excel</button><input placeholder="Tìm kiếm..." value="${esc(q)}" oninput="q=this.value.toLowerCase();tbl()">${ex}</div><div id="tbl" class="sc"></div>`;tbl()}
 function tbl(){const a=document.activeElement,af=a&&/^fi\d+$/.test(a.id)?a.id:'',t=T[tab],rs=t.r().map(r=>({r,v:t.c.map(c=>c[1](r))})).filter(x=>!q||x.v.join(' ').toLowerCase().includes(q)).filter(x=>fq.every((f,i)=>!f||String(x.v[i]).toLowerCase().includes(f)));
  if(t.g){grp(t,rs);return}
@@ -225,10 +225,11 @@ function pCC(A){if(!A.some(r=>r.some(c=>tx(c).startsWith('Mã dự án:'))))retu
   else if(r.some(c=>tx(c)=='Tên tiết mục'))ci={s:r.findIndex(c=>tx(c)=='STT'),l:r.findIndex(c=>tx(c)=='Tên tiết mục'),v:r.findIndex(c=>tx(c).includes('quy đổi ra VN')),k:r.findIndex(c=>tx(c).includes('bằng nguyên tệ'))};
   else if(ma&&ci&&ci.s>=0&&/^\d+$/.test(tx(r[ci.s]))){const l=tx(r[ci.l]);if(!l||/^\d+$/.test(l))return;P[ma].L[l]=(P[ma].L[l]||0)+pv(ci.v>=0&&tx(r[ci.v])!==''?r[ci.v]:r[ci.k])}});
  return P}
-async function up(fs){if(!can())return;let K=null,C=null;const er=[];
- for(const f of fs){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),k=pKHV(A),c=k?null:pCC(A);
-  if(k)K=k;else if(c)C=c;else er.push(f.name+': không nhận dạng được (cần Sổ liệt kê KHV hoặc Sổ theo dõi ghi nhận tiết mục)')}catch(e){er.push(f.name+': '+e.message)}}
- if(er.length)alert(er.join('\n'));if(!K&&!C)return;
+async function up(fs){if(!can())return;let K=null,C=null,TU=null;const er=[];
+ for(const f of fs){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),k=pKHV(A),c=k?null:pCC(A),u=k||c?null:pTU(A);
+  if(k)K=k;else if(c)C=c;else if(u)TU=u;else er.push(f.name+': không nhận dạng được (cần Sổ liệt kê KHV, Sổ theo dõi ghi nhận tiết mục hoặc Sổ tổng hợp tạm ứng, thanh toán)')}catch(e){er.push(f.name+': '+e.message)}}
+ if(er.length)alert(er.join('\n'));if(!K&&!C&&!TU)return;if(K||C){if(!await upKC(K,C))return}if(TU)await upTU(TU)}
+async function upKC(K,C){
  const ex=m=>db.du_an.find(x=>String(x.ma)==m),kn=K?Object.keys(K.P):[],cn=C?Object.keys(C):[],ms=[...new Set([...kn,...cn])];
  if(!confirm(`${K?`Kế hoạch vốn: ${kn.length} dự án (niên độ ${K.ni}), bỏ qua ${K.bo} dòng chưa phê duyệt\n`:''}${C?`Cơ cấu chi phí: ${cn.length} dự án, ${cn.reduce((s,m)=>s+Object.keys(C[m].L).length,0)} dòng\n`:''}Tạo mới ${ms.filter(m=>!ex(m)).length} công trình; công trình đã có (trùng mã dự án) sẽ được cập nhật/ghi đè số liệu tương ứng. Tiếp tục?`))return;
  const o1=[];
@@ -242,7 +243,40 @@ async function up(fs){if(!can())return;let K=null,C=null;const er=[];
   tot=sum(db.chi_phi.filter(x=>x.da==d.id&&!(x.loai in L)))+sum(Object.keys(L).map(l=>({tien:L[l]})));
   if(tot>(+d.tmdt||0))o2.push({t:'du_an',op:'set',r:{...d,tmdt:tot}})});
   const r2=await api({a:'ops',ops:o2});if(!r2)return;setDb(r2.db)}
- alert(`Đã nhập xong: ${o1.length} công trình${C?`, ${nc} dòng cơ cấu chi phí`:''}.${C?'\nTổng mức đầu tư của công trình chưa có số liệu được tạm lấy bằng tổng cơ cấu chi phí — hãy kiểm tra lại ở tab Dự án.':''}`)}
+ alert(`Đã nhập xong: ${o1.length} công trình${C?`, ${nc} dòng cơ cấu chi phí`:''}.${C?'\nTổng mức đầu tư của công trình chưa có số liệu được tạm lấy bằng tổng cơ cấu chi phí — hãy kiểm tra lại ở tab Dự án.':''}`);return 1}
+// Sổ tổng hợp tình hình tạm ứng, thanh toán (KBNN). Cột theo số thứ tự ở dòng đánh số: 3 Mã DA, 7 Tiết mục, 10 Dư TƯ chưa thu hồi năm trước, 12 Thu hồi TƯ năm trước,
+// 15/18 Thanh toán KLHT (kéo dài / năm), 16/19 Vốn TƯ chưa thu hồi (kéo dài / năm). Chỉ đọc dòng chi tiết (bỏ dòng tổng của dự án vì có STT)
+const TAG='[Sổ TƯ-TT] ',nz=s=>tx(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+function pTU(A){if(!A.some(r=>r.some(c=>/TẠM ỨNG, THANH TOÁN/i.test(tx(c)))))return null;
+ const hi=A.findIndex(r=>r.some(c=>/^17\s*=/.test(tx(c)))&&r.some(c=>tx(c)=='19'));if(hi<0)return null;
+ const R=A[hi],cn=n=>R.findIndex(c=>tx(c).split('=')[0].trim()==String(n)),
+ c={stt:cn(1),ma:cn(3),cp:cn(7),dt:cn(10),th:cn(12),k:cn(15),ku:cn(16),n:cn(18),nu:cn(19)};
+ if(Object.values(c).some(i=>i<0))return null;
+ const ni=+((A.slice(0,hi).flat().join(' ').match(/Niên độ năm ngân sách:\s*(\d{4})/)||[])[1])||new Date().getFullYear(),P={};
+ A.slice(hi+1).forEach(r=>{const ma=tx(r[c.ma]),cp=tx(r[c.cp]);if(!/^\d{5,}$/.test(ma)||!cp||/^\d+$/.test(tx(r[c.stt])))return;
+  const e=(P[ma]??={})[cp]??={dt:0,th:0,ttk:0,tu:0};e.dt+=pv(r[c.dt]);e.th+=pv(r[c.th]);e.ttk+=pv(r[c.k])+pv(r[c.n]);e.tu+=pv(r[c.ku])+pv(r[c.nu])});
+ return{ni,P}}
+// Ghi vào bảng Phát sinh. Thu hồi đã nằm trong số thanh toán KLHT của sổ nên Thanh toán = KLHT - Thu hồi (tab Tổng hợp cộng lại Thanh toán + Thu hồi nên không bị tính 2 lần)
+// Nhập lại sổ mới sẽ thay các dòng đã nhập từ sổ trước (nhận biết qua tiền tố TAG ở Nội dung)
+async function upTU(U){
+ const ng=prompt('Sổ tạm ứng, thanh toán không có ngày của từng khoản.\nNhập ngày ghi nhận cho các khoản phát sinh trong năm (thường là ngày lập sổ), dạng dd/mm/yyyy:',fd(today()));if(!ng)return;
+ const m=ng.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return alert('Ngày không đúng định dạng dd/mm/yyyy');
+ const N=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`,Y0=`${U.ni-1}-12-31`,mas=Object.keys(U.P),
+ ok=mas.filter(x=>db.du_an.some(d=>String(d.ma)==x)),sk=mas.filter(x=>!ok.includes(x)),ops=[],lc=[];let n=0,ds=0;
+ ok.forEach(ma=>{const d=db.du_an.find(x=>String(x.ma)==ma),cps=db.chi_phi.filter(x=>x.da==d.id).map(x=>x.loai);
+  db.phat_sinh.filter(x=>x.da==d.id&&String(x.nd||'').startsWith(TAG)).forEach(x=>{ops.push({t:'phat_sinh',op:'del',id:x.id});ds++});
+  Object.keys(U.P[ma]).forEach(l=>{const e=U.P[ma][l],k=nz(l),
+   cp=cps.find(x=>nz(x)==k)||cps.find(x=>k.length>2&&nz(x).length>2&&(nz(x).includes(k)||k.includes(nz(x))))||l;
+   if(!cps.includes(cp))lc.push(ma+' - '+l);
+   const add=(loai,ngay,tien,nd)=>{if(tien>0){ops.push({t:'phat_sinh',op:'set',r:{da:d.id,cp,loai,ngay,tien,nd:TAG+nd}});n++}};
+   add('Tạm ứng',Y0,e.dt,'Dư tạm ứng chưa thu hồi hết niên độ '+(U.ni-1));
+   add('Thu hồi',N,e.th,'Thu hồi tạm ứng trong năm (đã nằm trong số thanh toán KLHT)');
+   add('Thanh toán',N,Math.max(0,e.ttk-e.th),'Thanh toán KLHT (kéo dài + năm), đã trừ phần thu hồi tạm ứng');
+   add('Tạm ứng',N,e.tu,'Vốn tạm ứng theo chế độ chưa thu hồi trong năm')})});
+ if(!n&&!ds)return alert('Không có số liệu nào để nhập'+(sk.length?': các mã dự án trong sổ chưa có trong phần mềm hoặc không thuộc quyền của bạn':''));
+ if(!confirm(`Sổ tạm ứng, thanh toán niên độ ${U.ni}: ${ok.length} công trình khớp mã dự án, sẽ ghi ${n} dòng phát sinh.\n${ds?`Thay ${ds} dòng đã nhập từ sổ trước đó.\n`:''}${sk.length?`Bỏ qua ${sk.length} mã dự án chưa có trong phần mềm hoặc không thuộc quyền của bạn: ${sk.slice(0,8).join(', ')}${sk.length>8?'...':''}\n`:''}Tiếp tục?`))return;
+ const r=await api({a:'ops',ops});if(!r)return;setDb(r.db);
+ alert(`Đã nhập ${n} dòng phát sinh cho ${ok.length} công trình.${lc.length?`\n${[...new Set(lc)].length} loại chi phí trong sổ chưa trùng tên với cơ cấu chi phí (giữ nguyên tên trong sổ): ${[...new Set(lc)].slice(0,6).join('; ')}${new Set(lc).size>6?'...':''}`:''}\nCác khoản trong năm được ghi theo ngày ${fd(N)}; dư tạm ứng năm trước ghi ngày ${fd(Y0)}. Có thể sửa ngày ở tab Phát sinh để cảnh báo quá hạn tạm ứng chính xác.`)}
 function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='quanly_von_'+today()+'.json';a.click()}
 function im(f){if(!f)return;const rd=new FileReader();rd.onload=async()=>{try{const d=JSON.parse(rd.result);if(!d.du_an||!d.chi_phi||!d.hop_dong||!d.phat_sinh)throw 0;
  if(!confirm('Ghi đè TOÀN BỘ dữ liệu hiện tại bằng tệp này?'))return;
