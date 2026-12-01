@@ -41,6 +41,7 @@ const API='https://script.google.com/macros/s/AKfycbzhYu32JTp0MIq56StxesZnrV8T2i
 let db={du_an:[],chi_phi:[],hop_dong:[],phat_sinh:[]},S=JSON.parse(sessionStorage.getItem('qlv_s')||'null'),tab='du_an',q='',sh=7,fq=[];
 const can=()=>S&&S.role!='Lãnh đạo',out=()=>{sessionStorage.removeItem('qlv_s');location.reload()},NUM=['id','da','tien','tmdt','dtkd','dtn','tg','lan_tu','lan_th','ngay_th'];
 async function api(b){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({...b,t:S&&S.t})})).json();
+ if(r.ver!==3&&!window.vw){window.vw=1;alert('⚠ MÁY CHỦ GOOGLE CHƯA ĐƯỢC CẬP NHẬT lên phiên bản mới nên chức năng phân quyền theo công trình CHƯA CÓ HIỆU LỰC.\nHãy dán Code.gs mới vào Apps Script rồi Triển khai → Quản lý các bản triển khai → bút chì → Phiên bản mới → Triển khai.')}
  if(r.err){if(r.err=='AUTH'){alert('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');out()}else alert(r.err);return null}return r}
  catch(e){alert('Không kết nối được Google Sheet: '+e.message);return null}}
 function setDb(d,quiet){['du_an','chi_phi','hop_dong','phat_sinh'].forEach(k=>d[k].forEach(r=>NUM.forEach(f=>{if(f in r)r[f]=+r[f]||0})));db=d;if(quiet){tbl();banner()}else{show();banner()}}
